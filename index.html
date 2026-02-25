@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>交通費精算</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1c1917;
+  --ink2: #78716c;
+  --ink3: #a8a29e;
+  --paper: #fafaf9;
+  --paper2: #f5f5f4;
+  --paper3: #e7e5e4;
+  --rail: #0f766e;
+  --rail-light: #ccfbf1;
+  --rail-dark: #0d5a53;
+  --warn: #b45309;
+  --warn-light: #fef3c7;
+  --danger: #be123c;
+  --r: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { font-size: 16px; }
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--paper2);
+  color: var(--ink);
+  min-height: 100dvh;
+  padding-bottom: 80px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== HEADER ===== */
+.app-header {
+  background: var(--rail);
+  padding: 14px 16px 0;
+  position: sticky; top: 0; z-index: 100;
+}
+.header-top {
+  display: flex; align-items: center; gap: 10px;
+  padding-bottom: 12px;
+}
+.header-icon {
+  width: 32px; height: 32px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.header-title { color: white; font-size: 1rem; font-weight: 700; letter-spacing: .04em; }
+.header-sub { color: rgba(255,255,255,.6); font-size: .7rem; }
+
+.tab-row {
+  display: flex; border-top: 1px solid rgba(255,255,255,.1);
+}
+.tab-btn {
+  flex: 1; padding: 10px 4px 9px;
+  background: none; border: none;
+  font-family: inherit; font-size: .7rem; font-weight: 500;
+  color: rgba(255,255,255,.55);
+  cursor: pointer; letter-spacing: .03em;
+  transition: color .15s;
+  border-bottom: 2px solid transparent;
+}
+.tab-btn.on { color: #fff; border-bottom-color: #5eead4; }
+
+/* ===== SCREENS ===== */
+.screen { display: none; padding: 16px; }
+.screen.on { display: block; }
+
+/* ===== SECTION LABEL ===== */
+.sec-label {
+  font-size: .65rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink3); margin-bottom: 8px;
+}
+
+/* ===== CARD ===== */
+.card {
+  background: #fff;
+  border-radius: var(--r);
+  padding: 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+
+/* ===== FORM ===== */
+.field { margin-bottom: 12px; }
+.field:last-child { margin-bottom: 0; }
+label { display: block; font-size: .75rem; font-weight: 500; color: var(--ink2); margin-bottom: 5px; }
+
+input[type=text], input[type=date], input[type=number], select, textarea {
+  width: 100%; padding: 11px 13px;
+  border: 1.5px solid var(--paper3);
+  border-radius: 8px;
+  font-size: .95rem; font-family: inherit;
+  background: var(--paper);
+  color: var(--ink);
+  transition: border-color .15s, box-shadow .15s;
+  -webkit-appearance: none; appearance: none;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--rail);
+  box-shadow: 0 0 0 3px rgba(15,118,110,.12);
+}
+
+/* ===== STATION INPUT AREA ===== */
+.station-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.swap-btn {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--paper2);
+  border: 1.5px solid var(--paper3);
+  font-size: 1rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+  flex-shrink: 0;
+}
+.swap-btn:active { background: var(--rail-light); }
+
+/* ===== AUTOCOMPLETE ===== */
+.ac-wrap { position: relative; }
+.ac-list {
+  position: absolute; top: 100%; left: 0; right: 0;
+  background: #fff;
+  border: 1.5px solid var(--rail);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  z-index: 50; display: none; overflow: hidden;
+  max-height: 200px; overflow-y: auto;
+}
+.ac-list.show { display: block; }
+.ac-item {
+  padding: 10px 13px;
+  font-size: .9rem; cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  transition: background .1s;
+}
+.ac-item:hover, .ac-item.focused { background: var(--rail-light); }
+.ac-item-route {
+  font-size: .78rem; color: var(--ink2);
+  display: flex; align-items: center; gap: 4px;
+}
+.ac-badge {
+  font-size: .65rem; background: var(--rail); color: white;
+  padding: 1px 5px; border-radius: 4px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+/* ===== FARE RESULT ===== */
+.fare-result {
+  background: var(--rail-light);
+  border: 1.5px solid #5eead4;
+  border-radius: 8px;
+  padding: 14px;
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 12px;
+  animation: popIn .2s ease;
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.fare-icon { font-size: 1.8rem; }
+.fare-info { flex: 1; }
+.fare-label { font-size: .72rem; color: var(--ink2); margin-bottom: 2px; }
+.fare-amount {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1.6rem; font-weight: 500;
+  color: var(--rail-dark);
+}
+.fare-use-btn {
+  background: var(--rail); color: white;
+  border: none; border-radius: 7px;
+  padding: 8px 14px; font-family: inherit;
+  font-size: .8rem; font-weight: 700;
+  cursor: pointer;
+}
+
+/* ===== YAHOO BUTTON ===== */
+.yahoo-btn {
+  width: 100%; padding: 11px;
+  background: var(--warn-light);
+  border: 1.5px solid #fcd34d;
+  border-radius: 8px;
+  font-family: inherit; font-size: .85rem;
+  font-weight: 600; color: var(--warn);
+  cursor: pointer; display: flex;
+  align-items: center; justify-content: center;
+  gap: 6px; margin-bottom: 12px;
+  transition: background .15s;
+}
+.yahoo-btn:active { background: #fde68a; }
+
+/* ===== BUTTONS ===== */
+.btn {
+  width: 100%; padding: 13px;
+  border-radius: 8px; border: none;
+  font-family: inherit; font-size: .95rem;
+  font-weight: 700; cursor: pointer;
+  transition: opacity .15s, transform .1s;
+  letter-spacing: .02em;
+}
+.btn:active { opacity: .85; transform: scale(.98); }
+.btn-primary { background: var(--rail); color: white; }
+.btn-ghost {
+  background: none; border: 1.5px solid var(--paper3);
+  color: var(--ink2); font-size: .85rem;
+}
+.btn-danger {
+  background: none; border: 1.5px solid #fca5a5;
+  color: var(--danger); font-size: .82rem; padding: 10px;
+}
+
+/* ===== TOTAL BAR ===== */
+.total-bar {
+  background: var(--ink);
+  border-radius: var(--r);
+  padding: 14px 18px;
+  display: flex; justify-content: space-between;
+  align-items: center; margin-bottom: 14px;
+}
+.total-bar-label { color: rgba(255,255,255,.6); font-size: .8rem; }
+.total-bar-amount {
+  color: white;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1.5rem; font-weight: 500;
+}
+
+/* ===== ENTRY LIST ===== */
+.entry-card {
+  background: #fff;
+  border-radius: var(--r);
+  padding: 13px 15px;
+  margin-bottom: 9px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  display: flex; align-items: center; gap: 12px;
+  transition: opacity .2s;
+}
+.entry-date {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: .72rem; color: var(--ink3);
+  min-width: 44px; text-align: center;
+  line-height: 1.3;
+}
+.entry-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--rail); flex-shrink: 0;
+}
+.entry-info { flex: 1; min-width: 0; }
+.entry-name {
+  font-size: .9rem; font-weight: 500;
+  white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entry-route { font-size: .74rem; color: var(--ink2); margin-top: 1px; }
+.entry-amount {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1rem; font-weight: 500;
+  color: var(--rail-dark); white-space: nowrap;
+}
+.del-btn {
+  background: none; border: none;
+  color: var(--ink3); font-size: 1.1rem;
+  cursor: pointer; padding: 4px 6px;
+  transition: color .15s;
+}
+.del-btn:active { color: var(--danger); }
+
+.empty {
+  text-align: center; padding: 40px 20px;
+  color: var(--ink3); font-size: .88rem;
+}
+.empty-emoji { font-size: 2.2rem; margin-bottom: 8px; }
+
+/* ===== MONTH NAV ===== */
+.month-nav-row {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+}
+.month-nav-row select { flex: 1; }
+.mnav {
+  width: 38px; height: 38px; flex-shrink: 0;
+  background: #fff; border: 1.5px solid var(--paper3);
+  border-radius: 8px; font-size: .9rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ===== ROUTE HISTORY (SETTINGS) ===== */
+.route-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--rail-light);
+  border-radius: 20px; padding: 5px 10px 5px 12px;
+  font-size: .8rem; margin: 3px;
+}
+.chip-del {
+  background: none; border: none;
+  color: var(--ink3); cursor: pointer;
+  font-size: .9rem; padding: 0;
+  line-height: 1;
+}
+
+/* ===== PDF OVERLAY ===== */
+#pdf-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.65); z-index: 200;
+  overflow-y: auto; padding: 20px 12px;
+  align-items: flex-start; justify-content: center;
+}
+#pdf-overlay.on { display: flex; flex-direction: column; align-items: center; }
+.pdf-bar {
+  display: flex; gap: 8px; width: 100%; max-width: 620px; margin-bottom: 12px;
+}
+.pdf-bar button {
+  flex: 1; padding: 12px; border-radius: 8px;
+  font-family: inherit; font-size: .9rem;
+  font-weight: 700; border: none; cursor: pointer;
+}
+.pdf-close { background: rgba(255,255,255,.18); color: white; }
+.pdf-print { background: white; color: var(--rail); }
+.pdf-sheet {
+  background: white; width: 100%; max-width: 620px;
+  padding: 28px 24px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.25);
+  font-size: 11px; line-height: 1.5;
+}
+
+/* ===== TOAST ===== */
+#toast {
+  position: fixed; bottom: 88px; left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: var(--ink); color: white;
+  padding: 9px 18px; border-radius: 100px;
+  font-size: .82rem; opacity: 0;
+  transition: all .25s; pointer-events: none;
+  white-space: nowrap; z-index: 500;
+}
+#toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===== ROW2 ===== */
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+@media print {
+  body > *:not(#pdf-overlay) { display: none !important; }
+  #pdf-overlay { display: block !important; position: static !important;
+    background: none !important; padding: 0 !important; }
+  .pdf-bar { display: none !important; }
+  .pdf-sheet { box-shadow: none !important; max-width: 100% !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="header-top">
+    <div class="header-icon">🚃</div>
+    <div>
+      <div class="header-title">交通費精算ツール</div>
+      <div class="header-sub">入力 → 記録 → PDF出力</div>
+    </div>
+  </div>
+  <div class="tab-row">
+    <button class="tab-btn on" onclick="goTab('add',this)">➕ 入力</button>
+    <button class="tab-btn" onclick="goTab('list',this)">📋 一覧</button>
+    <button class="tab-btn" onclick="goTab('export',this)">📄 PDF</button>
+    <button class="tab-btn" onclick="goTab('settings',this)">⚙️ 設定</button>
+  </div>
+</div>
+
+<!-- ========== ADD ========== -->
+<div class="screen on" id="sc-add">
+
+  <div class="card">
+    <div class="sec-label">区間を入力</div>
+
+    <div class="station-pair">
+      <div class="ac-wrap">
+        <label style="margin-bottom:4px">出発駅</label>
+        <input type="text" id="from-input" placeholder="例: 近鉄八尾"
+          autocomplete="off" oninput="acInput('from')" onfocus="acInput('from')" onblur="acBlur('from')">
+        <div class="ac-list" id="from-ac"></div>
+      </div>
+      <button class="swap-btn" onclick="swapStations()" title="入れ替え">⇄</button>
+      <div class="ac-wrap">
+        <label style="margin-bottom:4px">到着駅</label>
+        <input type="text" id="to-input" placeholder="例: 鶴橋"
+          autocomplete="off" oninput="acInput('to')" onfocus="acInput('to')" onblur="acBlur('to')">
+        <div class="ac-list" id="to-ac"></div>
+      </div>
+    </div>
+
+    <!-- 運賃候補 -->
+    <div id="fare-result-area"></div>
+
+    <!-- Yahoo乗換ボタン（常に表示） -->
+    <button class="yahoo-btn" id="yahoo-btn" onclick="openYahoo()">
+      🔍 Yahoo乗換で運賃を調べる
+    </button>
+
+    <div class="field">
+      <label>金額（円）</label>
+      <input type="number" id="fare-input" placeholder="運賃を入力" inputmode="numeric">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-label">詳細</div>
+    <div class="field">
+      <label>日付</label>
+      <input type="date" id="date-input">
+    </div>
+    <div class="field">
+      <label>項目（用件・訪問先など）</label>
+      <input type="text" id="title-input" placeholder="例: みせるばやお">
+    </div>
+    <div class="field">
+      <label>備考（区間が自動入力されます）</label>
+      <input type="text" id="note-input" placeholder="例: 近鉄八尾→鶴橋">
+    </div>
+  </div>
+
+  <button class="btn btn-primary" onclick="addEntry()">この交通費を追加 ＋</button>
+</div>
+
+<!-- ========== LIST ========== -->
+<div class="screen" id="sc-list">
+  <div class="month-nav-row">
+    <button class="mnav" onclick="shiftMonth(-1)">◀</button>
+    <select id="month-sel" onchange="renderList()"></select>
+    <button class="mnav" onclick="shiftMonth(1)">▶</button>
+  </div>
+  <div class="total-bar">
+    <span class="total-bar-label">合計</span>
+    <span class="total-bar-amount" id="list-total">¥0</span>
+  </div>
+  <div id="entry-list"></div>
+</div>
+
+<!-- ========== EXPORT ========== -->
+<div class="screen" id="sc-export">
+  <div class="card">
+    <div class="sec-label">PDF出力設定</div>
+    <div class="field">
+      <label>対象月</label>
+      <select id="exp-month"></select>
+    </div>
+    <div class="field">
+      <label>目的</label>
+      <input type="text" id="exp-purpose" placeholder="例: 全体会議">
+    </div>
+    <button class="btn btn-primary" onclick="showPDF()">📄 プレビュー表示</button>
+  </div>
+  <div class="card">
+    <div class="sec-label" style="margin-bottom:6px">PDF保存の手順</div>
+    <p style="font-size:.82rem; color:var(--ink2); line-height:1.7">
+      プレビューを表示後、「🖨️ 印刷」を押してください。<br>
+      ブラウザの印刷設定で <strong>「PDFに保存」</strong> を選ぶとPDFになります。
+    </p>
+  </div>
+</div>
+
+<!-- ========== SETTINGS ========== -->
+<div class="screen" id="sc-settings">
+  <div class="card">
+    <div class="sec-label">基本情報</div>
+    <div class="field">
+      <label>部課名</label>
+      <input type="text" id="s-dept" placeholder="ブランドコミュニケーション課">
+    </div>
+    <div class="field">
+      <label>氏名</label>
+      <input type="text" id="s-name" placeholder="松本 明莉">
+    </div>
+    <button class="btn btn-primary" onclick="saveSettings()">保存</button>
+  </div>
+
+  <div class="card">
+    <div class="sec-label">学習済み区間（登録済みの運賃）</div>
+    <p style="font-size:.78rem; color:var(--ink2); margin-bottom:10px">
+      入力するたびに区間と運賃が自動で記憶されます。次回から自動提案します。
+    </p>
+    <div id="route-chips"></div>
+    <div style="margin-top:12px">
+      <button class="btn btn-ghost" onclick="clearRoutes()">学習データをリセット</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-label">データ管理</div>
+    <button class="btn btn-danger" onclick="clearAll()">全データを削除する</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ========== PDF OVERLAY ========== -->
+<div id="pdf-overlay">
+  <div class="pdf-bar">
+    <button class="pdf-close" onclick="hidePDF()">✕ 閉じる</button>
+    <button class="pdf-print" onclick="window.print()">🖨️ 印刷・PDF保存</button>
+  </div>
+  <div class="pdf-sheet" id="pdf-sheet"></div>
+</div>
+
+<script>
+// ============ STORAGE ============
+const DB = {
+  entries: () => JSON.parse(localStorage.getItem('kt_entries') || '[]'),
+  saveEntries: d => localStorage.setItem('kt_entries', JSON.stringify(d)),
+  routes: () => JSON.parse(localStorage.getItem('kt_routes') || '{}'),
+  saveRoutes: d => localStorage.setItem('kt_routes', JSON.stringify(d)),
+  settings: () => JSON.parse(localStorage.getItem('kt_settings') || '{"dept":"","name":""}'),
+  saveSettings: d => localStorage.setItem('kt_settings', JSON.stringify(d)),
+};
+
+// ============ INIT ============
+let acFocused = {};
+window.addEventListener('DOMContentLoaded', () => {
+  const today = new Date();
+  document.getElementById('date-input').value = today.toISOString().split('T')[0];
+  loadSettings();
+  buildMonthSelectors();
+  renderList();
+  renderChips();
+});
+
+// ============ TABS ============
+function goTab(id, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
+  document.getElementById('sc-' + id).classList.add('on');
+  btn.classList.add('on');
+  if (id === 'list') { buildMonthSelectors(); renderList(); }
+  if (id === 'export') buildMonthSelectors();
+  if (id === 'settings') { loadSettings(); renderChips(); }
+}
+
+// ============ AUTOCOMPLETE (route learning) ============
+function routeKey(f, t) { return `${f}→${t}`; }
+
+function acInput(side) {
+  const input = document.getElementById(side === 'from' ? 'from-input' : 'to-input');
+  const list = document.getElementById(side === 'from' ? 'from-ac' : 'to-ac');
+  const val = input.value.trim();
+  const routes = DB.routes();
+  const otherSide = side === 'from' ? 'to' : 'from';
+  const otherVal = document.getElementById(otherSide === 'from' ? 'from-input' : 'to-input').value.trim();
+
+  // Gather matching station names from saved routes
+  const stations = new Set();
+  Object.keys(routes).forEach(k => {
+    const [f, t] = k.split('→');
+    if (side === 'from') stations.add(f);
+    else stations.add(t);
+  });
+
+  const matches = [...stations].filter(s => s.includes(val) || val === '');
+  // Also check for complete route matches
+  const routeMatches = [];
+  if (otherVal) {
+    Object.entries(routes).forEach(([k, fare]) => {
+      const [f, t] = k.split('→');
+      const thisStat = side === 'from' ? f : t;
+      const checkAgainst = side === 'from' ? t : f;
+      if (checkAgainst === otherVal && (!val || thisStat.includes(val))) {
+        routeMatches.push({ station: thisStat, fare, route: k });
+      }
+    });
+  }
+
+  if (matches.length === 0 && routeMatches.length === 0) {
+    list.classList.remove('show'); return;
+  }
+
+  let html = '';
+  routeMatches.forEach(m => {
+    html += `<div class="ac-item" onmousedown="pickStation('${side}','${m.station}',${m.fare},'${m.route}')">
+      <span>${m.station}</span>
+      <span class="ac-badge">¥${m.fare}</span>
+    </div>`;
+  });
+  const already = new Set(routeMatches.map(m => m.station));
+  matches.filter(s => !already.has(s)).forEach(s => {
+    html += `<div class="ac-item" onmousedown="pickStation('${side}','${s}',null,null)">
+      <span>${s}</span>
+    </div>`;
+  });
+
+  list.innerHTML = html;
+  list.classList.add('show');
+}
+
+function acBlur(side) {
+  // Delay so mousedown on item fires first
+  setTimeout(() => {
+    document.getElementById(side === 'from' ? 'from-ac' : 'to-ac').classList.remove('show');
+  }, 150);
+}
+
+function pickStation(side, station, fare, route) {
+  document.getElementById(side === 'from' ? 'from-input' : 'to-input').value = station;
+  document.getElementById(side === 'from' ? 'from-ac' : 'to-ac').classList.remove('show');
+  checkFare();
+  if (fare !== null) {
+    showFareResult(fare, route);
+  }
+}
+
+function swapStations() {
+  const fi = document.getElementById('from-input');
+  const ti = document.getElementById('to-input');
+  [fi.value, ti.value] = [ti.value, fi.value];
+  checkFare();
+}
+
+function checkFare() {
+  const f = document.getElementById('from-input').value.trim();
+  const t = document.getElementById('to-input').value.trim();
+  if (!f || !t) { clearFareResult(); return; }
+  const key = routeKey(f, t);
+  const routes = DB.routes();
+  if (routes[key]) {
+    showFareResult(routes[key], key);
+  } else {
+    clearFareResult();
+  }
+  // Update note field
+  document.getElementById('note-input').value = f && t ? `${f}→${t}` : '';
+}
+
+function showFareResult(fare, route) {
+  const area = document.getElementById('fare-result-area');
+  area.innerHTML = `
+    <div class="fare-result">
+      <div class="fare-icon">🎫</div>
+      <div class="fare-info">
+        <div class="fare-label">記録済み運賃（${route}）</div>
+        <div class="fare-amount">¥${Number(fare).toLocaleString()}</div>
+      </div>
+      <button class="fare-use-btn" onclick="useFare(${fare})">使う</button>
+    </div>`;
+}
+
+function clearFareResult() {
+  document.getElementById('fare-result-area').innerHTML = '';
+}
+
+function useFare(fare) {
+  document.getElementById('fare-input').value = fare;
+  toast('運賃を入力しました ✓');
+}
+
+function openYahoo() {
+  const f = encodeURIComponent(document.getElementById('from-input').value.trim() || '');
+  const t = encodeURIComponent(document.getElementById('to-input').value.trim() || '');
+  const url = `https://transit.yahoo.co.jp/search/result?from=${f}&to=${t}&flatlon=&tlatlon=&via=&vsrchday=today&bt=dep&bed=&bst=&type=1&ws=3&s=0&expkind=1&userpass=1&al=1&sr=1`;
+  window.open(url, '_blank');
+}
+
+// ============ ADD ENTRY ============
+function addEntry() {
+  const date = document.getElementById('date-input').value;
+  const title = document.getElementById('title-input').value.trim();
+  const fare = parseInt(document.getElementById('fare-input').value);
+  const note = document.getElementById('note-input').value.trim();
+  const from = document.getElementById('from-input').value.trim();
+  const to = document.getElementById('to-input').value.trim();
+
+  if (!date || !title || !fare) { toast('日付・項目・金額は必須です ⚠️'); return; }
+
+  // Save entry
+  const entries = DB.entries();
+  entries.push({ id: Date.now(), date, title, amount: fare, note });
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+  DB.saveEntries(entries);
+
+  // Learn route
+  if (from && to && fare) {
+    const routes = DB.routes();
+    routes[routeKey(from, to)] = fare;
+    DB.saveRoutes(routes);
+  }
+
+  // Reset form
+  document.getElementById('title-input').value = '';
+  document.getElementById('fare-input').value = '';
+  clearFareResult();
+  toast(`追加しました ✓`);
+  buildMonthSelectors();
+}
+
+// ============ MONTH SELECTORS ============
+function getMonths() {
+  const entries = DB.entries();
+  const months = [...new Set(entries.map(e => e.date.slice(0, 7)))].sort().reverse();
+  const now = new Date();
+  const cur = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  if (!months.includes(cur)) months.unshift(cur);
+  return months;
+}
+
+function fmtMonth(m) {
+  const [y, mo] = m.split('-');
+  return `${y}年${parseInt(mo)}月`;
+}
+
+function buildMonthSelectors() {
+  const months = getMonths();
+  const cur = document.getElementById('month-sel').value || months[0];
+  ['month-sel', 'exp-month'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = months.map(m =>
+      `<option value="${m}" ${m === cur ? 'selected' : ''}>${fmtMonth(m)}</option>`
+    ).join('');
+  });
+}
+
+function shiftMonth(dir) {
+  const sel = document.getElementById('month-sel');
+  const opts = [...sel.options];
+  const idx = opts.findIndex(o => o.value === sel.value);
+  const next = idx - dir;
+  if (next >= 0 && next < opts.length) { sel.selectedIndex = next; renderList(); }
+}
+
+// ============ LIST ============
+function renderList() {
+  const month = document.getElementById('month-sel').value;
+  const data = DB.entries().filter(e => e.date.startsWith(month));
+  const total = data.reduce((s, e) => s + e.amount, 0);
+  document.getElementById('list-total').textContent = `¥${total.toLocaleString()}`;
+
+  const el = document.getElementById('entry-list');
+  if (!data.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-emoji">📭</div>この月のデータがありません</div>`;
+    return;
+  }
+  el.innerHTML = data.map(e => {
+    const [, mo, d] = e.date.split('-');
+    return `<div class="entry-card">
+      <div class="entry-date">${parseInt(mo)}/${parseInt(d)}</div>
+      <div class="entry-dot"></div>
+      <div class="entry-info">
+        <div class="entry-name">${e.title}</div>
+        ${e.note ? `<div class="entry-route">${e.note}</div>` : ''}
+      </div>
+      <div class="entry-amount">¥${e.amount.toLocaleString()}</div>
+      <button class="del-btn" onclick="delEntry(${e.id})">×</button>
+    </div>`;
+  }).join('');
+}
+
+function delEntry(id) {
+  if (!confirm('削除しますか？')) return;
+  DB.saveEntries(DB.entries().filter(e => e.id !== id));
+  renderList(); buildMonthSelectors();
+  toast('削除しました');
+}
+
+// ============ PDF ============
+function showPDF() {
+  const month = document.getElementById('exp-month').value;
+  const purpose = document.getElementById('exp-purpose').value.trim() || '　';
+  const s = DB.settings();
+  const data = DB.entries().filter(e => e.date.startsWith(month));
+  const total = data.reduce((s, e) => s + e.amount, 0);
+  const now = new Date();
+  const reportDate = `${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()}`;
+
+  const ROWS = 12;
+  let rows = '';
+  for (let i = 0; i < ROWS; i++) {
+    const e = data[i];
+    if (e) {
+      rows += `<tr>
+        <td>${e.date.replace(/-/g,'/')}</td>
+        <td style="text-align:left">${e.title}</td>
+        <td>¥${e.amount.toLocaleString()}</td>
+        <td style="text-align:left">${e.note || ''}</td>
+      </tr>`;
+    } else {
+      rows += `<tr><td style="height:22px">&nbsp;</td><td></td><td></td><td></td></tr>`;
+    }
+  }
+
+  document.getElementById('pdf-sheet').innerHTML = `
+    <div style="border:1.5px solid #444; padding:16px;">
+      <div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-bottom:10px; align-items:start">
+        <div style="border:1px solid #bbb; padding:12px 10px;">
+          <div style="font-size:15px; font-weight:700; text-align:center; margin-bottom:10px;">交通費精算書</div>
+          <div style="font-size:10px; display:flex; align-items:center; gap:6px;">
+            <span>目的</span>
+            <span style="flex:1; border-bottom:1px solid #aaa; padding-bottom:1px;">${purpose}</span>
+          </div>
+        </div>
+        <table style="border-collapse:collapse; font-size:10px;">
+          <tr><td style="border:1px solid #aaa;padding:3px 7px;">報告日</td><td style="border:1px solid #aaa;padding:3px 14px;">${reportDate}</td></tr>
+          <tr><td style="border:1px solid #aaa;padding:3px 7px;">部課名</td><td style="border:1px solid #aaa;padding:3px 14px;">${s.dept || '　　　　　　'}</td></tr>
+          <tr><td style="border:1px solid #aaa;padding:3px 7px;">氏名</td><td style="border:1px solid #aaa;padding:3px 14px;">${s.name || '　　　　　'}&nbsp;印</td></tr>
+        </table>
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:10px;">
+        <thead>
+          <tr style="background:#f0f0f0">
+            <th style="border:1px solid #aaa;padding:5px 6px;width:20%">日付</th>
+            <th style="border:1px solid #aaa;padding:5px 6px;width:32%">項目</th>
+            <th style="border:1px solid #aaa;padding:5px 6px;width:14%">交通費</th>
+            <th style="border:1px solid #aaa;padding:5px 6px;">備考</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div style="display:flex; justify-content:center; margin-bottom:14px">
+        <table style="border-collapse:collapse;font-size:11px;">
+          <tr>
+            <td style="border:1px solid #aaa;padding:6px 18px;background:#f0f0f0;font-weight:700;">合計</td>
+            <td style="border:1px solid #aaa;padding:6px 28px;">¥${total.toLocaleString()}</td>
+            <td style="border:1px solid #aaa;padding:6px 50px;"></td>
+          </tr>
+        </table>
+      </div>
+      <div style="background:#f0f0f0;border:1px solid #aaa;text-align:center;padding:5px;font-weight:700;">備考欄</div>
+      <div style="border:1px solid #aaa;border-top:none;height:80px;"></div>
+    </div>`;
+
+  document.getElementById('pdf-overlay').classList.add('on');
+}
+
+function hidePDF() {
+  document.getElementById('pdf-overlay').classList.remove('on');
+}
+
+// ============ SETTINGS ============
+function loadSettings() {
+  const s = DB.settings();
+  document.getElementById('s-dept').value = s.dept;
+  document.getElementById('s-name').value = s.name;
+}
+
+function saveSettings() {
+  DB.saveSettings({ dept: document.getElementById('s-dept').value, name: document.getElementById('s-name').value });
+  toast('設定を保存しました ✓');
+}
+
+function renderChips() {
+  const routes = DB.routes();
+  const keys = Object.keys(routes);
+  const el = document.getElementById('route-chips');
+  if (!keys.length) {
+    el.innerHTML = `<p style="font-size:.78rem;color:var(--ink3)">まだ区間が記録されていません</p>`;
+    return;
+  }
+  el.innerHTML = keys.map(k =>
+    `<span class="route-chip">${k}: <strong>¥${routes[k].toLocaleString()}</strong>
+      <button class="chip-del" onclick="delRoute('${k}')">✕</button>
+    </span>`
+  ).join('');
+}
+
+function delRoute(key) {
+  const routes = DB.routes();
+  delete routes[key];
+  DB.saveRoutes(routes);
+  renderChips();
+}
+
+function clearRoutes() {
+  if (!confirm('学習データをリセットしますか？')) return;
+  DB.saveRoutes({});
+  renderChips();
+  toast('学習データをリセットしました');
+}
+
+function clearAll() {
+  if (!confirm('全データを削除します。元に戻せません。続けますか？')) return;
+  localStorage.removeItem('kt_entries');
+  localStorage.removeItem('kt_routes');
+  renderList(); buildMonthSelectors(); renderChips();
+  toast('全データを削除しました');
+}
+
+// ============ TOAST ============
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('on'), 2200);
+}
+
+// Close ac on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.ac-wrap')) {
+    document.querySelectorAll('.ac-list').forEach(l => l.classList.remove('show'));
+  }
+});
+
+// Sync note when stations change
+document.getElementById('from-input').addEventListener('change', checkFare);
+document.getElementById('to-input').addEventListener('change', checkFare);
+document.getElementById('from-input').addEventListener('input', checkFare);
+document.getElementById('to-input').addEventListener('input', checkFare);
+</script>
+</body>
+</html>
